@@ -1,0 +1,25 @@
+id: nginx-status
+version: "1.0.0"
+name: Nginx Status
+description: Monitor Nginx via the stub_status module
+updated: 2026-04-06
+icon: server
+category: web
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — stub_status endpoint parser
+
+params:
+  - name: url
+    type: url
+    required: true
+    description: "Nginx stub_status URL (e.g. http://localhost/nginx_status)"
+
+output:
+  - path: active_connections
+    type: number
+    description: Current active connections
+  - path: requests_per_sec
+    type: number
+    description: Total handled requests (cumulative)

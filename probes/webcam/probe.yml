@@ -1,0 +1,46 @@
+id: webcam
+version: "1.0.0"
+name: Webcam
+description: Display an IP camera or host webcam via snapshot URL and/or MJPEG stream
+updated: 2026-04-13
+icon: camera
+category: monitoring
+
+params:
+  - name: snapshot_url
+    type: string
+    configurable: true
+    description: "Still-image URL fetched each cycle (JPEG/PNG). Example: http://cam.lan/snapshot.jpg"
+  - name: stream_url
+    type: string
+    configurable: true
+    description: "MJPEG stream URL rendered live. Example: http://cam.lan/stream.mjpg"
+  - name: label
+    type: string
+    default: "Camera"
+    configurable: true
+    description: "Human label for the feed"
+
+output:
+  - path: ""
+    type: state
+    description: Overall camera status
+  - path: snapshot
+    type: image
+    label: Snapshot
+  - path: stream
+    type: mjpeg
+    label: Live
+  - path: lastSeen
+    type: timestamp
+    label: Last Seen
+
+layout:
+  - tile: 4x3
+    widget: image
+    path: snapshot
+    label: Snapshot
+  - tile: 4x3
+    widget: image
+    path: stream
+    label: Live

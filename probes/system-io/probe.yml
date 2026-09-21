@@ -1,0 +1,95 @@
+id: system-io
+version: "1.0.0"
+name: System I/O
+description: >-
+  I/O starvation on the agent host — the share of CPU time spent waiting on disk (iowait),
+  processes blocked on I/O, per-disk throughput and busy share, and PSI where the kernel has it.
+  System CPU counts iowait as idle, so a disk-starved host reads as quiet there; this is where it
+  shows. Linux agents only.
+updated: 2026-09-19
+icon: activity
+category: infrastructure
+
+params:
+  - name: iowait_warn
+    type: number
+    default: 20
+    description: Warning threshold (%) for the share of CPU time spent waiting on I/O
+  - name: iowait_error
+    type: number
+    default: 40
+    description: Error threshold (%) for the share of CPU time spent waiting on I/O
+  - name: util_warn
+    type: number
+    default: 0
+    description: >-
+      Warning threshold (%) for the busiest disk's busy share (0 = no alerting). Off by default:
+      an SSD or NVMe drive can show 100% busy while it still has parallel headroom.
+  - name: util_error
+    type: number
+    default: 0
+    description: Error threshold (%) for the busiest disk's busy share (0 = no alerting)
+  - name: blocked_warn
+    type: number
+    default: 0
+    description: Warning threshold for processes blocked on I/O (0 = no alerting)
+
+output:
+  - path: ""
+    type: percent
+    label: I/O Wait
+  - path: blocked
+    type: number
+    label: Blocked on I/O
+  - path: read
+    type: bytes
+    label: Read / s
+  - path: write
+    type: bytes
+    label: Write / s
+  - path: util
+    type: percent
+    label: Busiest Disk
+  - path: disk
+    type: group
+    label: Per Disk
+  - path: "disk/{n}/util"
+    type: percent
+    label: "{n} busy"
+  - path: "disk/{n}/read"
+    type: bytes
+    label: "{n} read / s"
+  - path: "disk/{n}/write"
+    type: bytes
+    label: "{n} write / s"
+  - path: pressure
+    type: group
+    label: Pressure (PSI)
+  - path: pressure/some10
+    type: percent
+    label: Some stalled, 10 s
+  - path: pressure/full10
+    type: percent
+    label: All stalled, 10 s
+
+layout:
+  - tile: 1x1
+    widget: gauge
+    path: ""
+    label: I/O Wait
+  - tile: 1x1
+    widget: value
+    path: blocked
+    label: Blocked
+  - tile: 1x1
+    widget: value
+    path: read
+    label: Read / s
+  - tile: 1x1
+    widget: gauge
+    path: util
+    label: Busiest Disk
+  - tile: 4x1
+    widget: chart
+    path: ""
+    label: I/O Wait

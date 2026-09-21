@@ -1,0 +1,45 @@
+id: traefik
+version: "1.0.0"
+name: Traefik
+description: "Traefik reverse proxy — routes, services, middlewares, Docker labels, recent requests"
+updated: 2026-04-10
+icon: route
+category: web
+
+changelog:
+  - date: 2026-04-10
+    note: "Full rewrite — rawdata API, Docker label cross-reference, access log tailing"
+  - date: 2026-04-06
+    note: Initial release — API health + router tree
+
+params:
+  - name: url
+    type: url
+    configurable: true
+    description: "Traefik API URL (e.g. http://traefik:8080/api) — auto-detected from Docker if not set"
+
+  - name: docker_socket
+    type: string
+    default: /var/run/docker.sock
+    configurable: true
+    description: Path to Docker daemon socket
+
+output:
+  - path: responseMs
+    type: number
+    description: Traefik API response time in milliseconds
+  - path: http/routers
+    type: number
+    description: Total HTTP routers
+  - path: http/services
+    type: number
+    description: Total HTTP services
+  - path: http/middlewares
+    type: number
+    description: Total middlewares
+  - path: http/errors
+    type: number
+    description: Combined router and service errors/warnings
+  - path: containers
+    type: number
+    description: Containers with traefik labels

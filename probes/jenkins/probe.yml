@@ -1,0 +1,28 @@
+id: jenkins
+version: "1.0.0"
+name: Jenkins
+description: Monitor Jenkins CI server health and track recent job build results
+updated: 2026-04-06
+icon: hard-hat
+category: ci-cd
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — health check + job status tree
+
+params:
+  - name: url
+    type: url
+    required: true
+    description: "Jenkins base URL (e.g. http://jenkins:8080)"
+
+  - name: credentials
+    type: credential
+    credential_type: bearer
+    configurable: true
+    description: Jenkins API token (optional for public instances)
+
+output:
+  - path: ""
+    type: state
+    description: Worst status across all jobs

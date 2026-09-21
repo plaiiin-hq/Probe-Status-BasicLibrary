@@ -1,0 +1,293 @@
+id: lifx
+version: "1.0.0"
+name: LIFX Lights
+description: Discover and monitor LIFX smart lights — power state, color, brightness
+updated: 2026-04-12
+icon: lightbulb
+category: smart-home
+
+params:
+  - name: token
+    type: credential
+    credential_type: bearer
+    required: true
+    configurable: true
+    description: "LIFX Personal Access Token (from cloud.lifx.com/settings)"
+
+  - name: selector
+    type: string
+    default: "all"
+    configurable: true
+    description: "LIFX selector — all, group:Living Room, location:Home, label:Desk Lamp"
+
+output:
+  - path: ""
+    type: state
+    description: Overall light status
+  - path: lights
+    type: number
+    label: Lights
+  - path: "on"
+    type: number
+    label: "On"
+  - path: "off"
+    type: number
+    label: "Off"
+  - path: online
+    type: number
+    label: Online
+  - path: offline
+    type: number
+    label: Offline
+
+  # Hierarchy: location > group > type > light.
+  # Type segment ("color" | "white" | "strip" | "matrix") is emitted by check.js
+  # based on product.capabilities and drives which layout tiles apply.
+  - path: "{location}"
+    type: group
+    label: "{location}"
+    icon: map-pin
+  - path: "{location}/{group}"
+    type: group
+    label: "{group}"
+    icon: folder
+  - path: "{location}/{group}/color"
+    type: group
+    label: Color Lights
+    icon: lightbulb
+  - path: "{location}/{group}/white"
+    type: group
+    label: White Lights
+    icon: lightbulb
+  - path: "{location}/{group}/strip"
+    type: group
+    label: Strips
+    icon: grip-horizontal
+  - path: "{location}/{group}/matrix"
+    type: group
+    label: Matrix Lights
+    icon: grid-3x3
+  - path: "{location}/{group}/{type}/{light}"
+    type: group
+    label: "{light}"
+    icon: lightbulb
+
+  # Actions first under each light
+  - path: "{location}/{group}/{type}/{light}/on"
+    type: action
+    label: "Turn On"
+  - path: "{location}/{group}/{type}/{light}/off"
+    type: action
+    label: "Turn Off"
+  - path: "{location}/{group}/{type}/{light}/setColor"
+    type: action
+    label: "Set Color"
+    params:
+      - name: hue
+        type: number
+        label: Hue
+        min: 0
+        max: 360
+        default: 0
+        widget: hue-slider
+      - name: saturation
+        type: number
+        label: Saturation
+        min: 0
+        max: 100
+        default: 100
+        widget: slider
+      - name: brightness
+        type: number
+        label: Brightness
+        min: 1
+        max: 100
+        default: 100
+        widget: slider
+  - path: "{location}/{group}/{type}/{light}/setWhite"
+    type: action
+    label: "Set White"
+    params:
+      - name: kelvin
+        type: number
+        label: Temperature (K)
+        min: 2500
+        max: 9000
+        default: 3500
+        widget: kelvin-slider
+      - name: brightness
+        type: number
+        label: Brightness
+        min: 1
+        max: 100
+        default: 100
+        widget: slider
+  # Per-zone color picker — only registered for strip/matrix lamps.
+  # Array item is a single `color` param (bundled H/S/B). Result: [{hue,saturation,brightness}, ...]
+  - path: "{location}/{group}/{type}/{light}/setZoneColors"
+    type: action
+    label: "Set Zone Colors"
+    params:
+      - name: zones
+        type: array
+        label: Zone
+        size: { from: zoneCount }
+        item:
+          type: color
+          widget: color-picker
+    # Presets: JS generators that fill in form values based on current context (ctx.num, ctx.get).
+    # Clicking a chip replaces the current form values with the generator's return object.
+    presets:
+      - id: rainbow
+        name: Rainbow
+        description: Evenly-spaced hues across the strip
+        generator: |
+          var n = ctx.num('zoneCount') || 16
+          var zones = []
+          for (var i = 0; i < n; i++) zones.push({ hue: Math.round(360 * i / n), saturation: 100, brightness: 100 })
+          return { zones: zones }
+      - id: sunset
+        name: Sunset
+        description: Orange → pink → purple gradient
+        generator: |
+          var n = ctx.num('zoneCount') || 16
+          var waypoints = [30, 330, 280] // hues: orange, pink, purple
+          var zones = []
+          for (var i = 0; i < n; i++) {
+            var t = i / Math.max(1, n - 1) * (waypoints.length - 1)
+            var a = waypoints[Math.floor(t)]
+            var b = waypoints[Math.min(waypoints.length - 1, Math.floor(t) + 1)]
+            var f = t - Math.floor(t)
+            zones.push({ hue: Math.round(a + (b - a) * f), saturation: 90, brightness: 80 })
+          }
+          return { zones: zones }
+      - id: ocean
+        name: Ocean
+        description: Blues and teals
+        generator: |
+          var n = ctx.num('zoneCount') || 16
+          var zones = []
+          for (var i = 0; i < n; i++) {
+            var t = i / Math.max(1, n - 1)
+            zones.push({ hue: Math.round(180 + t * 80), saturation: 90, brightness: 85 })
+          }
+          return { zones: zones }
+      - id: fire
+        name: Fire
+        description: Reds and oranges
+        generator: |
+          var n = ctx.num('zoneCount') || 16
+          var zones = []
+          for (var i = 0; i < n; i++) {
+            var t = i / Math.max(1, n - 1)
+            zones.push({ hue: Math.round(0 + t * 45), saturation: 100, brightness: 95 })
+          }
+          return { zones: zones }
+      - id: solid-warm
+        name: Warm White
+        description: All zones soft warm (~2700K approx as HSB)
+        generator: |
+          var n = ctx.num('zoneCount') || 16
+          var zones = []
+          for (var i = 0; i < n; i++) zones.push({ hue: 30, saturation: 20, brightness: 80 })
+          return { zones: zones }
+
+  # Display values after
+  - path: "{location}/{group}/{type}/{light}/power"
+    type: state
+    label: Power
+  - path: "{location}/{group}/{type}/{light}/connected"
+    type: label
+    label: Status
+  - path: "{location}/{group}/color/{light}/color"
+    type: color
+    label: Color
+  - path: "{location}/{group}/{type}/{light}/brightness"
+    type: percent
+    label: Brightness
+  - path: "{location}/{group}/{type}/{light}/kelvin"
+    type: number
+    label: Temperature
+  - path: "{location}/{group}/{type}/{light}/zoneCount"
+    type: number
+    label: Zones
+  - path: "{location}/{group}/{type}/{light}/zones/{n}/color"
+    type: color
+    label: "Zone {n}"
+
+layout:
+  # Root summary tiles
+  - tile: 1x1
+    widget: value
+    path: "on"
+    label: "On"
+  - tile: 1x1
+    widget: value
+    path: "off"
+    label: "Off"
+  - tile: 1x1
+    widget: value
+    path: online
+    label: Online
+  - tile: 1x1
+    widget: value
+    path: offline
+    label: Offline
+
+  # Common per-light tiles — apply to any lamp type (color/white/strip/matrix).
+  # The data-driven skip hides tiles whose path isn't emitted by check.js.
+  - tile: 1x1
+    widget: value
+    path: "{location}/{group}/{type}/{light}/power"
+    label: Power
+    group: "{location}/{group}/{type}/{light}"
+  - tile: 1x1
+    widget: value
+    path: "{location}/{group}/{type}/{light}/connected"
+    label: Status
+    group: "{location}/{group}/{type}/{light}"
+  - tile: 1x1
+    widget: gauge
+    path: "{location}/{group}/{type}/{light}/brightness"
+    label: Brightness
+    max: 1
+    group: "{location}/{group}/{type}/{light}"
+
+  # Color-only tile — color lamps only
+  - tile: 1x1
+    widget: color
+    path: "{location}/{group}/color/{light}/color"
+    label: Color
+    group: "{location}/{group}/color/{light}"
+
+  # Strip / matrix — zone count indicator
+  - tile: 1x1
+    widget: value
+    path: "{location}/{group}/strip/{light}/zoneCount"
+    label: Zones
+    group: "{location}/{group}/strip/{light}"
+  - tile: 1x1
+    widget: value
+    path: "{location}/{group}/matrix/{light}/zoneCount"
+    label: Zones
+    group: "{location}/{group}/matrix/{light}"
+
+  # Strip / matrix — per-zone color preview (horizontal segmented strip).
+  # Skips if the probe didn't emit zones/*/color paths for this instance.
+  - tile: 4x1
+    widget: multizone
+    paths: "{location}/{group}/strip/{light}/zones/*/color"
+    label: Zones
+    group: "{location}/{group}/strip/{light}"
+  - tile: 4x1
+    widget: multizone
+    paths: "{location}/{group}/matrix/{light}/zones/*/color"
+    label: Pixels
+    group: "{location}/{group}/matrix/{light}"
+
+actionScripts:
+  on: action-on.js
+  off: action-off.js
+  setColor: action-setColor.js
+  setWhite: action-setWhite.js
+  setZoneColors: action-setZoneColors.js

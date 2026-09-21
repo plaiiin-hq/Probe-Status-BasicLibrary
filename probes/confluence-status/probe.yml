@@ -1,0 +1,23 @@
+id: confluence-status
+version: "1.0.0"
+name: Confluence Status
+description: Monitor Confluence service status
+updated: 2026-04-06
+icon: book-open
+category: ci-cd
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release
+
+params:
+  - name: url
+    type: url
+    fixed: true
+    default: https://confluence.status.atlassian.com/api/v2/summary.json
+    description: Status API endpoint (fixed)
+
+output:
+  - path: ""
+    type: state
+    description: Worst status across all components

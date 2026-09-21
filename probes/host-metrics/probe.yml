@@ -1,0 +1,124 @@
+id: host-metrics
+version: "1.0.0"
+name: Host Metrics
+description: CPU, memory, disk, and load averages from the agent's host machine
+updated: 2026-04-10
+icon: server
+category: infrastructure
+shell: required
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — reads system metrics via shell commands
+
+suggestedThresholds:
+  warn: 80
+  error: 90
+
+params: []
+
+output:
+  - path: cpu
+    type: percent
+    label: CPU
+  - path: load
+    type: group
+    label: Load
+  - path: load/1m
+    type: number
+    label: 1 min
+  - path: load/5m
+    type: number
+    label: 5 min
+  - path: load/15m
+    type: number
+    label: 15 min
+  - path: memory
+    type: group
+    label: Memory
+  - path: memory/percent
+    type: percent
+    label: Usage
+  - path: memory/used
+    type: bytes
+    label: Used
+  - path: memory/total
+    type: bytes
+    label: Total
+  - path: disk
+    type: group
+    label: Disk
+  - path: disk/percent
+    type: percent
+    label: Usage
+  - path: disk/used
+    type: bytes
+    label: Used
+  - path: disk/total
+    type: bytes
+    label: Total
+  - path: uptime
+    type: duration
+    label: Uptime
+
+layout:
+  - tile: 1x1
+    widget: gauge
+    path: cpu
+    label: CPU
+  - tile: 1x1
+    widget: gauge
+    path: memory/percent
+    label: Memory
+  - tile: 1x1
+    widget: gauge
+    path: disk/percent
+    label: Disk
+  - tile: 1x1
+    widget: value
+    path: uptime
+    label: Uptime
+  - tile: 2x1
+    widget: bars
+    paths: "load/*"
+    label: Load Averages
+  - tile: 2x1
+    widget: chart
+    path: cpu
+    label: CPU
+  # Sub-plate tray — groups the 5 action controls on a raised rounded slab so
+  # operators see them as a distinct "control panel" instead of loose tiles.
+  - tile: 3x2
+    widget: tray
+    label: Controls
+    slots:
+      - widget: action
+        style: button
+        path: refresh
+        label: Refresh
+        w: 1
+        h: 1
+      - widget: action
+        style: switch
+        path: toggle
+        label: Toggle
+        w: 1
+        h: 1
+      - widget: action
+        style: knob
+        path: tune
+        label: Tune
+        w: 1
+        h: 1
+      - widget: action
+        style: slider
+        path: throttle
+        label: Throttle
+        w: 1.5
+        h: 1
+      - widget: action
+        style: lever
+        path: engage
+        label: Engage
+        w: 1.5
+        h: 1

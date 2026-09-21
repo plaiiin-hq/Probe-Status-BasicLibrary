@@ -1,0 +1,22 @@
+id: keycloak
+version: "1.0.0"
+name: Keycloak
+description: Monitor Keycloak authentication service realm endpoint
+updated: 2026-04-06
+icon: key-round
+category: web
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release
+
+params:
+  - name: url
+    type: url
+    required: true
+    description: "Keycloak realm URL (e.g. https://auth.example.com/realms/master)"
+
+output:
+  - path: responseMs
+    type: number
+    description: Response time in milliseconds

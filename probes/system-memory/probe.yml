@@ -1,0 +1,58 @@
+id: system-memory
+version: "1.0.0"
+name: System Memory
+description: Memory utilization, used/total bytes, and swap from the agent host
+updated: 2026-04-10
+icon: memory-stick
+category: infrastructure
+
+suggestedThresholds:
+  warn: 80
+  error: 90
+
+params: []
+
+output:
+  - path: ""
+    type: percent
+    label: Memory
+  - path: used
+    type: bytes
+    label: Used
+  - path: free
+    type: bytes
+    label: Free
+  - path: total
+    type: bytes
+    label: Total
+  - path: swap
+    type: group
+    label: Swap
+  - path: swap/percent
+    type: percent
+    label: Swap Usage
+  - path: swap/total
+    type: bytes
+    label: Swap Total
+
+layout:
+  - tile: 1x1
+    widget: gauge
+    path: ""
+    label: Memory
+  - tile: 1x1
+    widget: value
+    path: free
+    label: Free
+  - tile: 1x1
+    widget: value
+    path: used
+    label: Used
+  - tile: 1x1
+    widget: value
+    path: total
+    label: Total
+  - tile: 4x1
+    widget: chart
+    path: ""
+    label: Memory

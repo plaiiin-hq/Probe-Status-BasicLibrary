@@ -1,0 +1,23 @@
+id: npm-status
+version: "1.0.0"
+name: npm Status
+description: Monitor npm service status
+updated: 2026-04-06
+icon: package
+category: cloud
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release
+
+params:
+  - name: url
+    type: url
+    fixed: true
+    default: https://status.npmjs.org/api/v2/summary.json
+    description: Status API endpoint (fixed)
+
+output:
+  - path: ""
+    type: state
+    description: Worst status across all components

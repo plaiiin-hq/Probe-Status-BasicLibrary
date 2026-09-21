@@ -1,0 +1,40 @@
+id: spring-boot-health
+version: "1.0.0"
+name: Spring Boot Health
+description: Check a Spring Boot actuator health endpoint and verify UP status
+updated: 2026-04-06
+icon: leaf
+category: web
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — checks actuator /health JSON
+
+params:
+  - name: host
+    type: hostname
+    required: true
+    description: Application host
+
+  - name: port
+    type: port
+    default: 8080
+    configurable: true
+    description: Application port
+
+  - name: path
+    type: string
+    default: /actuator/health
+    configurable: true
+    description: Health endpoint path
+
+output:
+  - path: responseMs
+    type: number
+    description: Response time in milliseconds
+  - path: status
+    type: state
+    description: Overall health status (UP/DOWN)
+  - path: components/*
+    type: state
+    description: Individual component health status

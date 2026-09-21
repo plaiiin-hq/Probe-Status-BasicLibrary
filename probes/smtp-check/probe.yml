@@ -1,0 +1,31 @@
+id: smtp-check
+version: "1.0.0"
+name: SMTP Check
+description: Verify an SMTP server is accepting connections
+updated: 2026-04-06
+icon: mail
+category: messaging
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — TCP connection and banner check
+
+params:
+  - name: host
+    type: hostname
+    required: true
+    description: SMTP server host
+
+  - name: port
+    type: port
+    default: 25
+    configurable: true
+    description: SMTP port (25, 465, or 587)
+
+output:
+  - path: responseMs
+    type: number
+    description: Connection time in milliseconds
+  - path: banner
+    type: label
+    description: SMTP server banner

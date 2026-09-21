@@ -1,0 +1,111 @@
+id: folder-watch
+version: "1.0.0"
+name: Folder Watch
+description: List files in a folder (with optional glob + recursion) and expose prune actions. Great for log dirs, backup queues, export folders.
+updated: 2026-04-13
+icon: folder
+category: infrastructure
+shell: required
+
+params:
+  - name: path
+    type: string
+    required: true
+    description: Folder to watch
+  - name: pattern
+    type: string
+    default: "*"
+    description: Glob pattern for file names
+  - name: recursive
+    type: boolean
+    default: false
+    description: Recurse into subdirectories
+  - name: max_list
+    type: number
+    default: 200
+    description: Cap on files returned (newest wins)
+  - name: warn_count
+    type: number
+    default: 100
+    description: Warn when file count exceeds this
+  - name: error_count
+    type: number
+    default: 500
+    description: Error when file count exceeds this
+
+output:
+  - path: ""
+    type: number
+    label: Files
+  - path: count
+    type: number
+    label: Count
+  - path: total_bytes
+    type: bytes
+    label: Total Size
+  - path: oldest_age_s
+    type: duration
+    label: Oldest
+  - path: newest_age_s
+    type: duration
+    label: Newest
+  # Actions — rendered as 3D controls on the plate
+  - path: prune_keep_latest
+    type: action
+    label: "Keep latest N"
+    params:
+      - name: keep
+        type: number
+        default: 10
+        description: How many newest files to keep
+  - path: delete_older_than
+    type: action
+    label: "Delete older than"
+    params:
+      - name: days
+        type: number
+        default: 7
+        description: Delete files older than N days
+  - path: delete_matching
+    type: action
+    label: "Delete matching pattern"
+    dangerous: true
+    params:
+      - name: subpattern
+        type: string
+        default: "*.old"
+        description: Subpattern within the probe's main pattern
+
+layout:
+  # Paper-stack occupies most of the plate visually
+  - tile: 3x2
+    widget: paper-stack
+    path: files
+    label: Files
+  - tile: 1x1
+    widget: value
+    path: count
+    label: Count
+  - tile: 1x1
+    widget: value
+    path: total_bytes
+    label: Size
+  - tile: 1x1
+    widget: value
+    path: newest_age_s
+    label: Newest
+  - tile: 1x1
+    widget: action
+    style: knob
+    path: prune_keep_latest
+    label: Keep N
+  - tile: 1x1
+    widget: action
+    style: slider
+    path: delete_older_than
+    label: Days
+  - tile: 1x1
+    widget: action
+    style: button
+    path: delete_matching
+    label: Delete matching

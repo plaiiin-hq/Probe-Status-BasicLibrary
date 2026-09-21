@@ -1,0 +1,146 @@
+id: docker-services
+version: "1.0.0"
+name: Docker Services
+description: Discover and monitor all Docker containers — state, CPU, memory, network, images
+updated: 2026-04-06
+icon: container
+category: infrastructure
+
+changelog:
+  - date: 2026-04-06
+    note: Renamed from docker-container — monitors all containers as a service discovery tree
+
+params:
+  - name: docker_socket
+    type: string
+    default: /var/run/docker.sock
+    configurable: true
+    description: Path to Docker daemon socket
+
+  - name: filter
+    type: string
+    configurable: true
+    description: "Optional name filter — only include containers matching this substring"
+
+  - name: include_stopped
+    type: boolean
+    default: true
+    configurable: true
+    description: "Include stopped containers in the output"
+
+  - name: stopped_state
+    type: select
+    options: [ignore, warning, error]
+    default: ignore
+    configurable: true
+    description: "How to treat stopped containers — ignore (OK), warning, or error"
+
+output:
+  - path: ""
+    type: state
+    description: Overall Docker health (worst container state)
+  - path: containers
+    type: number
+    label: Containers
+  - path: running
+    type: number
+    label: Running
+  - path: stopped
+    type: number
+    label: Stopped
+  - path: "{stack}"
+    type: group
+    label: "{stack}"
+    icon: package
+  - path: "{stack}/{service}"
+    type: group
+    label: "{service}"
+    icon: container
+  - path: "{stack}/{service}/restart"
+    type: action
+    label: Restart
+    confirm: "Restart {service} in stack {stack}?"
+    dangerous: true
+  - path: "{stack}/{service}/stop"
+    type: action
+    label: Stop
+    confirm: "Stop {service} in stack {stack}?"
+    dangerous: true
+  - path: "{stack}/{service}/start"
+    type: action
+    label: Start
+    confirm: "Start {service} in stack {stack}?"
+  - path: "{stack}/{service}/image"
+    type: label
+    label: Image
+  - path: "{stack}/{service}/state"
+    type: state
+    label: State
+  - path: "{stack}/{service}/startedAt"
+    type: timestamp
+    label: Started
+  - path: "{stack}/{service}/cpu"
+    type: percent
+    label: CPU
+  - path: "{stack}/{service}/memory"
+    type: percent
+    label: Memory
+  - path: "{stack}/{service}/memory/used"
+    type: bytes
+    label: Used
+  - path: "{stack}/{service}/memory/limit"
+    type: bytes
+    label: Limit
+  - path: "{container}"
+    type: group
+    label: "{container}"
+    icon: container
+  - path: "{container}/restart"
+    type: action
+    label: Restart
+    confirm: "Restart container {container}?"
+    dangerous: true
+  - path: "{container}/stop"
+    type: action
+    label: Stop
+    confirm: "Stop container {container}?"
+    dangerous: true
+  - path: "{container}/start"
+    type: action
+    label: Start
+    confirm: "Start container {container}?"
+  - path: "{container}/image"
+    type: label
+    label: Image
+  - path: "{container}/state"
+    type: state
+    label: State
+  - path: "{container}/startedAt"
+    type: timestamp
+    label: Started
+  - path: "{container}/cpu"
+    type: percent
+    label: CPU
+  - path: "{container}/memory"
+    type: percent
+    label: Memory
+  - path: "{container}/memory/used"
+    type: bytes
+    label: Used
+  - path: "{container}/memory/limit"
+    type: bytes
+    label: Limit
+
+layout:
+  - tile: 1x1
+    widget: value
+    path: running
+    label: Running
+  - tile: 1x1
+    widget: value
+    path: stopped
+    label: Stopped
+  - tile: 2x1
+    widget: value
+    path: containers
+    label: Containers

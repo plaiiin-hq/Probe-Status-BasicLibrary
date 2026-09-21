@@ -1,0 +1,28 @@
+---
+id: "network-scan"
+version: "1.0.0"
+name: "Network Scan"
+description: "Discovers hosts and open services on the agent's local network"
+updated: "2026-04-09"
+icon: wifi
+category: infrastructure
+shell: "required"
+changelog:
+- note: "Initial release — subnet ping sweep with port scanning"
+  date: "2026-04-09"
+params:
+- name: "ports"
+  type: "string"
+  default: "22,80,443,3306,5432,6379,8080,8443,9090,9200"
+  description: "Comma-separated list of ports to scan"
+- name: "timeout"
+  type: "int"
+  default: 2
+  description: "Connection timeout per port in seconds"
+output:
+- path: "*/ports"
+  type: label
+  label: "Open ports"
+- path: "*/hostname"
+  type: hostname
+  label: "Hostname"

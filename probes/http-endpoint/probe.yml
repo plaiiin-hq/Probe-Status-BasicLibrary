@@ -1,0 +1,77 @@
+id: http-endpoint
+version: "1.0.0"
+name: HTTP Endpoint
+description: Check any HTTP(S) endpoint returns a healthy status code
+updated: 2026-04-06
+icon: globe
+category: web
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — universal HTTP probe with sandbox API
+
+params:
+  - name: url
+    type: url
+    required: true
+    description: HTTP(S) endpoint to check
+
+  - name: method
+    type: string
+    default: GET
+    configurable: true
+    description: HTTP method
+
+  - name: expect_status
+    type: int
+    default: 200
+    configurable: true
+    description: Expected status code (0 = any 2xx)
+
+  - name: timeout
+    type: int
+    default: 10
+    configurable: true
+    description: Request timeout in seconds
+
+  - name: credentials
+    type: credential
+    credential_type: bearer
+    configurable: true
+    description: Optional API token for authenticated endpoints
+
+output:
+  - path: ""
+    type: number
+    label: Response Time
+    description: Response time (primary value — drives probe-row sparkline)
+  - path: responseMs
+    type: number
+    label: Response Time
+    description: Response time in milliseconds
+  - path: statusCode
+    type: number
+    label: Status Code
+    description: HTTP status code
+  - path: contentLength
+    type: bytes
+    label: Body Size
+    description: Response body length in bytes
+  - path: up
+    type: number
+    label: Up
+    description: 1 if reachable and expected status, 0 otherwise
+
+layout:
+  - tile: 1x1
+    widget: value
+    path: statusCode
+    label: Status
+  - tile: 1x1
+    widget: value
+    path: responseMs
+    label: Response (ms)
+  - tile: 2x1
+    widget: chart
+    path: responseMs
+    label: Response Time

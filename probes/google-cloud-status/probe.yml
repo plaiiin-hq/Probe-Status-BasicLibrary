@@ -1,0 +1,23 @@
+id: google-cloud-status
+version: "1.0.0"
+name: Google Cloud Status
+description: Monitor Google Cloud Platform service incidents
+updated: 2026-04-06
+icon: cloud
+category: cloud
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release
+
+params:
+  - name: url
+    type: url
+    fixed: true
+    default: https://status.cloud.google.com/incidents.json
+    description: Google Cloud Status API (fixed)
+
+output:
+  - path: ""
+    type: state
+    description: Worst status across all components

@@ -1,0 +1,57 @@
+id: system-cpu
+version: "1.0.0"
+name: System CPU
+description: CPU utilization, load averages, and per-core usage from the agent host
+updated: 2026-04-10
+icon: cpu
+category: infrastructure
+
+suggestedThresholds:
+  warn: 80
+  error: 90
+
+params: []
+
+output:
+  - path: ""
+    type: percent
+    label: CPU
+  - path: loadAverage
+    type: number
+    label: Load Average
+  - path: load
+    type: group
+    label: Load Averages
+  - path: load/1m
+    type: number
+    label: 1 min
+  - path: load/5m
+    type: number
+    label: 5 min
+  - path: load/15m
+    type: number
+    label: 15 min
+  - path: core
+    type: group
+    label: Per Core
+  - path: "core/{n}"
+    type: percent
+    label: "Core {n}"
+
+layout:
+  - tile: 1x1
+    widget: gauge
+    path: ""
+    label: CPU
+  - tile: 1x1
+    widget: value
+    path: loadAverage
+    label: Load
+  - tile: 2x1
+    widget: bars
+    paths: "core/*"
+    label: Per Core
+  - tile: 4x1
+    widget: chart
+    path: ""
+    label: CPU

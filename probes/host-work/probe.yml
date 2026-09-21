@@ -1,0 +1,34 @@
+id: host-work
+version: "1.0.0"
+name: Host Work
+description: Outstanding work this host needs from a person — pending updates, a required reboot, disk headroom
+updated: 2026-09-10
+icon: server
+category: infrastructure
+shell: optional
+
+changelog:
+  - date: 2026-09-10
+    note: Initial release — reports todos rather than health
+
+# Deliberately has no thresholds and no output values. This probe answers "is there
+# something for a person to do here", which is a different question from "is this host
+# healthy" — system-cpu, system-memory and system-disk already answer that one. It stays
+# OK unless it cannot run at all, so reporting work never turns a green host red.
+
+params:
+  - name: disk_todo_percent
+    type: number
+    default: 85
+    description: >
+      Report freeing disk space above this. Set below the level that turns system-disk
+      WARNING, because the point of preventive work is to act while acting is cheap.
+
+  - name: host_root
+    type: string
+    default: /host
+    description: >
+      Where the agent can see the host's filesystem. The agent runs in a container, so
+      /run/reboot-required and update-notifier's summary are only visible if the host is
+      mounted. Falls back to reading its own filesystem when this path is absent, which
+      finds nothing and reports nothing rather than reporting a false all-clear.

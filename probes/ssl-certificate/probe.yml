@@ -1,0 +1,36 @@
+id: ssl-certificate
+version: "1.0.0"
+name: SSL Certificate
+description: Check SSL/TLS certificate expiry for any HTTPS endpoint
+updated: 2026-09-15
+icon: lock
+category: web
+
+changelog:
+  - date: 2026-09-15
+    note: Reads the certificate through ctx.tls, so it runs on read-only agents; flags a certificate that does not name the host
+  - date: 2026-04-06
+    note: Initial release — certificate expiry check via openssl
+
+params:
+  - name: url
+    type: url
+    required: true
+    description: "HTTPS endpoint to check (e.g. https://example.com)"
+
+output:
+  - path: daysRemaining
+    type: number
+    description: Days until certificate expires
+  - path: issuer
+    type: label
+    description: Certificate issuer
+  - path: subject
+    type: label
+    description: Certificate subject
+  - path: validFrom
+    type: label
+    description: Certificate valid from date
+  - path: validTo
+    type: label
+    description: Certificate valid to date

@@ -1,0 +1,5 @@
+name: plaiiin
+description: The generic probes of Plaiiin Status — hosts, containers, web endpoints, databases, message brokers and the public status pages of the services you depend on.
+apiVersion: 1
+probes: probes/
+modules: modules/

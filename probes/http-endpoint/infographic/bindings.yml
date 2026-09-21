@@ -1,0 +1,31 @@
+bindings:
+  - source: state
+    targets:
+      - id: "status-dot"
+        set: attr.fill
+        map: {OK: "#4caf50", WARNING: "#ff9800", ERROR: "#f44336", UNKNOWN: "#666"}
+      - id: "status-label"
+        set: text
+
+  - source: stream
+    path: "responseMs"
+    format: number
+    targets:
+      - id: "response-time"
+        set: text
+      - id: "response-bar"
+        set: attr.width
+        scale: {min: 0, max: 2000, output: "0,360"}
+      - id: "response-bar"
+        set: attr.fill
+        threshold:
+          1000: "#f44336"
+          500: "#ff9800"
+          default: "#4caf50"
+
+  - source: stream
+    path: "statusCode"
+    format: number
+    targets:
+      - id: "status-code"
+        set: text

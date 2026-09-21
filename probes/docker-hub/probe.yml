@@ -1,0 +1,28 @@
+id: docker-hub
+version: "1.0.0"
+name: Docker Hub Repository
+description: Track Docker Hub repository activity and pull statistics
+updated: 2026-04-06
+icon: container
+category: cloud
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release
+
+params:
+  - name: repository
+    type: string
+    required: true
+    description: "Docker Hub repository (e.g. library/eclipse-temurin)"
+
+output:
+  - path: pulls
+    type: number
+    description: Total pull count
+  - path: stars
+    type: number
+    description: Star count
+  - path: lastUpdated
+    type: label
+    description: Last updated timestamp

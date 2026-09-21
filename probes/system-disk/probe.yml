@@ -1,0 +1,74 @@
+id: system-disk
+version: "1.0.0"
+name: System Disk
+description: Disk utilization per mount point from the agent host
+updated: 2026-04-11
+icon: hard-drive
+category: infrastructure
+
+params:
+  - name: internal_warn
+    type: number
+    default: 80
+    description: Warning threshold (%) for internal disks
+  - name: internal_error
+    type: number
+    default: 90
+    description: Error threshold (%) for internal disks
+  - name: external_warn
+    type: number
+    default: 0
+    description: Warning threshold (%) for external disks (0 = no alerting)
+  - name: external_error
+    type: number
+    default: 0
+    description: Error threshold (%) for external disks (0 = no alerting)
+  - name: network_warn
+    type: number
+    default: 0
+    description: Warning threshold (%) for network mounts (0 = no alerting)
+  - name: network_error
+    type: number
+    default: 0
+    description: Error threshold (%) for network mounts (0 = no alerting)
+  - name: ignore_virtual
+    type: boolean
+    default: true
+    description: Ignore virtual volumes (DMGs) entirely
+  - name: ignore_unknown
+    type: boolean
+    default: false
+    description: Ignore volumes with unknown source type
+
+output:
+  - path: ""
+    type: percent
+    label: Disk
+  - path: "{mount}"
+    type: group
+    label: "{mount}"
+  - path: "{mount}/percent"
+    type: percent
+    label: Usage
+  - path: "{mount}/type"
+    type: string
+    label: Filesystem
+  - path: "{mount}/source"
+    type: string
+    label: Source
+  - path: "{mount}/used"
+    type: bytes
+    label: Used
+  - path: "{mount}/total"
+    type: bytes
+    label: Total
+
+layout:
+  - tile: 1x1
+    widget: gauge
+    path: ""
+    label: Disk
+  - tile: 3x1
+    widget: chart
+    path: ""
+    label: Disk Usage

@@ -1,0 +1,22 @@
+id: statuspage
+version: "1.0.0"
+name: Atlassian Statuspage
+description: Monitor any service using Atlassian Statuspage (GitHub, Cloudflare, etc.)
+updated: 2026-04-06
+icon: activity
+category: cloud
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — parses Statuspage summary API
+
+params:
+  - name: url
+    type: url
+    required: true
+    description: Statuspage summary API URL (e.g. https://www.githubstatus.com/api/v2/summary.json)
+
+output:
+  - path: ""
+    type: state
+    description: Worst status across all components

@@ -1,0 +1,50 @@
+id: system-location
+version: "1.0.0"
+name: System Location
+description: Public IP address and approximate geographic location of the agent host
+updated: 2026-04-09
+icon: map-pin
+category: infrastructure
+
+params: []
+
+output:
+  - path: coordinates
+    type: location
+    label: Coordinates
+    i18n: { de: Koordinaten }
+  - path: ip
+    type: string
+    label: Public IP
+  - path: location
+    type: string
+    label: Location
+    i18n: { de: Standort }
+  - path: city
+    type: string
+    label: City
+    i18n: { de: Stadt }
+  - path: region
+    type: string
+    label: Region
+  - path: country
+    type: string
+    label: Country
+    i18n: { de: Land }
+  - path: countryCode
+    type: string
+    label: Country Code
+  - path: timezone
+    type: string
+    label: Timezone
+    i18n: { de: Zeitzone }
+  - path: isp
+    type: string
+    label: ISP
+  - path: org
+    type: string
+    label: Organization
+    i18n: { de: Organisation }
+  - path: as
+    type: string
+    label: AS Number

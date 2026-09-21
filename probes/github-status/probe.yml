@@ -1,0 +1,23 @@
+id: github-status
+version: "1.0.0"
+name: GitHub Status
+description: Monitor GitHub service status via their public status page
+updated: 2026-04-06
+icon: github
+category: cloud
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release
+
+params:
+  - name: url
+    type: url
+    fixed: true
+    default: https://www.githubstatus.com/api/v2/summary.json
+    description: GitHub Status API (fixed)
+
+output:
+  - path: ""
+    type: state
+    description: Worst status across all components

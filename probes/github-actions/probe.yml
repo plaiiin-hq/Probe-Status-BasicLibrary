@@ -1,0 +1,28 @@
+id: github-actions
+version: "1.0.0"
+name: GitHub Actions
+description: Track GitHub Actions workflow run results for a repository
+updated: 2026-04-06
+icon: play
+category: ci-cd
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — monitors latest workflow runs
+
+params:
+  - name: repo
+    type: string
+    required: true
+    description: "GitHub repository (e.g. owner/repo)"
+
+  - name: credentials
+    type: credential
+    credential_type: bearer
+    configurable: true
+    description: GitHub token (optional for public repos, required for private)
+
+output:
+  - path: ""
+    type: state
+    description: Worst status across all workflows

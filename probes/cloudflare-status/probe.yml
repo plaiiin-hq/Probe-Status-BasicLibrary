@@ -1,0 +1,23 @@
+id: cloudflare-status
+version: "1.0.0"
+name: Cloudflare Status
+description: Monitor Cloudflare service status
+updated: 2026-04-06
+icon: shield
+category: cloud
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release
+
+params:
+  - name: url
+    type: url
+    fixed: true
+    default: https://www.cloudflarestatus.com/api/v2/summary.json
+    description: Cloudflare Status API (fixed)
+
+output:
+  - path: ""
+    type: state
+    description: Worst status across all components

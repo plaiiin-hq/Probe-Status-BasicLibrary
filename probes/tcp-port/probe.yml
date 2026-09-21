@@ -1,0 +1,33 @@
+id: tcp-port
+version: "1.0.0"
+name: TCP Port Check
+description: Verify a TCP port is open and accepting connections
+updated: 2026-04-06
+icon: plug
+category: web
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release
+
+params:
+  - name: host
+    type: hostname
+    required: true
+    description: Target host
+
+  - name: port
+    type: port
+    required: true
+    description: TCP port to check
+
+  - name: timeout
+    type: int
+    default: 10
+    configurable: true
+    description: Connection timeout in seconds
+
+output:
+  - path: responseMs
+    type: number
+    description: Response time in milliseconds

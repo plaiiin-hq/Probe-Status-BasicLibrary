@@ -1,0 +1,239 @@
+id: demo-widgets
+version: "1.0.0"
+name: 3D Widget Demo
+description: Showcase plate that exercises every 3D widget kind with synthetic data — useful for verifying the topology view rendering pipeline.
+updated: 2026-04-13
+icon: layout-grid
+category: infrastructure
+
+params: []
+
+output:
+  - path: cpu
+    type: percent
+    label: CPU
+  - path: load
+    type: number
+    label: Load
+  - path: uptime
+    type: duration
+    label: Uptime
+  - path: bytes
+    type: bytes
+    label: Bytes
+  - path: cores/0
+    type: number
+    label: Core 0
+  - path: cores/1
+    type: number
+    label: Core 1
+  - path: cores/2
+    type: number
+    label: Core 2
+  - path: cores/3
+    type: number
+    label: Core 3
+  - path: status
+    type: text
+    label: Status
+  - path: bearing
+    type: number
+    label: Bearing
+  - path: electrons
+    type: number
+    label: Electrons
+  - path: candles
+    type: number
+    label: Candles
+  - path: counter
+    type: number
+    label: Counter
+
+# Demonstrate every widget variant on a single plate
+layout:
+  # Progress-circle spinner — 12 segment ring, MakerFX vibe, no value → spinner mode
+  - tile: 1x1
+    widget: progress-circle
+    mode: spinner
+    label: Work
+
+  # Progress-circle fill — same widget, value drives segment fill
+  - tile: 1x1
+    widget: progress-circle
+    mode: progress-fill
+    path: cpu
+    label: CPU Load
+
+  # Progress-circle heartbeat — liveness indicator
+  - tile: 1x1
+    widget: progress-circle
+    mode: heartbeat
+    label: Alive
+
+  # Donut gauges (filled arc with state-colored emissive)
+  - tile: 1x1
+    widget: gauge
+    path: cpu
+    label: CPU
+
+  # Value plaque (auto-formats by output type — bytes here)
+  - tile: 1x1
+    widget: value
+    path: bytes
+    label: Cache
+    rounded: true
+
+  # Value plaque (duration formatting)
+  - tile: 1x1
+    widget: value
+    path: uptime
+    label: Uptime
+    rounded: true
+
+  # Bars (one column per matched path)
+  - tile: 2x1
+    widget: bars
+    paths: cores/*
+    label: Per-Core
+
+  # Sparkline ridge chart
+  - tile: 2x1
+    widget: chart
+    path: cpu
+    label: CPU history
+
+  # Paper stack — synthetic file list
+  - tile: 2x2
+    widget: paper-stack
+    path: files
+    label: Files
+    rounded: true
+
+  # Sub-plate / tray with all 5 action styles
+  - tile: 3x2
+    widget: tray
+    label: Controls
+    slots:
+      - widget: action
+        style: button
+        path: refresh
+        label: Refresh
+        w: 1
+        h: 1
+      - widget: action
+        style: switch
+        path: toggle
+        label: Toggle
+        w: 1
+        h: 1
+      - widget: action
+        style: knob
+        path: tune
+        label: Tune
+        w: 1
+        h: 1
+      - widget: action
+        style: slider
+        path: throttle
+        label: Throttle
+        w: 1.5
+        h: 1
+      - widget: action
+        style: lever
+        path: engage
+        label: Engage
+        w: 1.5
+        h: 1
+
+  # ── Phase 3: text / state / log ──
+  - tile: 1x1
+    widget: badge
+    path: status
+    shape: pill
+    label: Status
+  - tile: 1x1
+    widget: state-dot
+    label: Ping
+  - tile: 2x1
+    widget: text
+    path: status
+    label: Release
+  - tile: 2x1
+    widget: log
+    label: Recent
+
+  # ── Phase 4: collections & numeric variants ──
+  - tile: 2x2
+    widget: heatmap
+    paths: cores/*
+    label: Core Heat
+  - tile: 2x1
+    widget: delta
+    path: load
+    label: Load Δ
+  - tile: 3x1
+    widget: uptime-strip
+    path: cpu
+    label: Uptime
+
+  # ── Phase 5: 3D-native wave 1 ──
+  - tile: 1x2
+    widget: fluid-tank
+    path: cpu
+    fluid: water
+    label: Reservoir
+    face-camera: y-only         # demo: sub-plate faces camera
+  - tile: 1x2
+    widget: thermometer
+    path: cpu
+    label: Temperature
+  - tile: 2x1
+    widget: split-flap
+    path: status
+    label: Board
+  - tile: 2x1
+    widget: odometer
+    path: counter
+    label: Requests
+  - tile: 2x2
+    widget: radar
+    path: cpu
+    label: Radar
+    auto-rotate: 10             # demo: whole slot gently auto-rotates
+
+  # ── Phase 7: 3D-native wave 2 ──
+  - tile: 1x1
+    widget: flame
+    path: cpu
+    label: Load Flame
+  - tile: 2x2
+    widget: cake
+    path: candles
+    label: Birthday
+  - tile: 1x2
+    widget: hourglass
+    path: cpu
+    label: Drift
+  - tile: 1x1
+    widget: compass
+    path: bearing
+    label: Heading
+  - tile: 2x2
+    widget: orbital
+    path: electrons
+    label: Orbit
+    auto-rotate: 8
+
+  # ── Phase 1: embedded-node slot ──
+  - tile: 1x1
+    widget: node
+    style: orb
+    label: Child
+  - tile: 1x1
+    widget: node
+    style: hex
+    label: Svc
+  - tile: 1x1
+    widget: node
+    style: spike
+    label: Probe

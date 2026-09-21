@@ -1,0 +1,28 @@
+id: mysql-check
+version: "1.0.0"
+name: MySQL
+description: Verify MySQL/MariaDB is accepting connections on its TCP port
+updated: 2026-04-06
+icon: database
+category: database
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — TCP port check
+
+params:
+  - name: host
+    type: hostname
+    required: true
+    description: MySQL host
+
+  - name: port
+    type: port
+    default: 3306
+    configurable: true
+    description: MySQL port
+
+output:
+  - path: responseMs
+    type: number
+    description: Connection time in milliseconds

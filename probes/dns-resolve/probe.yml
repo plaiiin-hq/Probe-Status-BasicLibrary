@@ -1,0 +1,31 @@
+id: dns-resolve
+version: "1.0.0"
+name: DNS Resolve
+description: Verify a domain resolves to an IP address
+updated: 2026-04-06
+icon: globe
+category: web
+shell: required
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — DNS resolution check via dig
+
+params:
+  - name: domain
+    type: hostname
+    required: true
+    description: Domain name to resolve
+
+  - name: expected_ip
+    type: string
+    configurable: true
+    description: Optional expected IP address to verify against
+
+output:
+  - path: resolved_ips
+    type: label
+    description: Resolved IP addresses
+  - path: responseMs
+    type: number
+    description: DNS lookup time in milliseconds

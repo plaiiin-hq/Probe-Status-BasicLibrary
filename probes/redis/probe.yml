@@ -1,0 +1,35 @@
+id: redis
+version: "1.0.0"
+name: Redis
+description: Connect to Redis and verify it responds to PING
+updated: 2026-04-06
+icon: database
+category: database
+shell: required
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — TCP connectivity and optional redis-cli INFO
+
+params:
+  - name: host
+    type: hostname
+    required: true
+    description: Redis host
+
+  - name: port
+    type: port
+    default: 6379
+    configurable: true
+    description: Redis port
+
+output:
+  - path: responseMs
+    type: number
+    description: Connection time in milliseconds
+  - path: connected_clients
+    type: number
+    description: Number of connected clients
+  - path: used_memory
+    type: bytes
+    description: Memory used by Redis

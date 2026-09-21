@@ -1,0 +1,34 @@
+id: rabbitmq
+version: "1.0.0"
+name: RabbitMQ
+description: Check RabbitMQ health via the Management API
+updated: 2026-04-06
+icon: inbox
+category: messaging
+
+changelog:
+  - date: 2026-04-06
+    note: Initial release — overview endpoint health check
+
+params:
+  - name: url
+    type: url
+    required: true
+    description: "RabbitMQ Management URL (e.g. http://localhost:15672)"
+
+  - name: credentials
+    type: credential
+    credential_type: basic
+    configurable: true
+    description: Optional basic auth credentials for the Management API
+
+output:
+  - path: status
+    type: state
+    description: RabbitMQ node status
+  - path: queues
+    type: number
+    description: Total number of queues
+  - path: messages
+    type: number
+    description: Total messages across all queues
