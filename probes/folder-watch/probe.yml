@@ -1,11 +1,15 @@
 id: folder-watch
-version: "1.0.0"
+version: "1.0.1"
 name: Folder Watch
 description: List files in a folder (with optional glob + recursion) and expose prune actions. Great for log dirs, backup queues, export folders.
-updated: 2026-04-13
+updated: 2026-09-21
 icon: folder
 category: infrastructure
 shell: required
+
+changelog:
+  - date: 2026-09-21
+    note: The entry point is check(ctx) — it was run(ctx), so the probe failed on every agent
 
 params:
   - name: path

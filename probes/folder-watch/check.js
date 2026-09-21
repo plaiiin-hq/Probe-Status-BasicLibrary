@@ -1,4 +1,6 @@
-function run(ctx) {
+// The agent calls check(ctx); this was written as run(ctx) and so failed on every agent
+// with "check is not defined" from the day it shipped.
+function check(ctx) {
   var path = ctx.params.path
   var pattern = ctx.params.pattern || '*'
   var recursive = !!ctx.params.recursive
