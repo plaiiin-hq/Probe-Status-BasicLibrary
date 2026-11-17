@@ -1,12 +1,14 @@
 id: traefik
-version: "1.0.0"
+version: "1.0.1"
 name: Traefik
 description: "Traefik reverse proxy — routes, services, middlewares, Docker labels, recent requests"
-updated: 2026-04-10
+updated: 2026-11-17
 icon: route
 category: web
 
 changelog:
+  - date: 2026-11-17
+    note: "An API that cannot be reached is reported, not thrown — a Traefik container without a reachable API ended the check as 'PolyglotException: null'"
   - date: 2026-04-10
     note: "Full rewrite — rawdata API, Docker label cross-reference, access log tailing"
   - date: 2026-04-06

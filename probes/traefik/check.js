@@ -12,6 +12,26 @@ function check(ctx) {
   var sv = {}
   var data = {}
 
+  // ctx.http.get THROWS when no connection can be made (a refused port, a name that does not
+  // resolve), and that exception often carries no message. Left uncaught it ended the whole check
+  // as "PolyglotException: null". An address that does not answer is something to report.
+  function tryGet(url) {
+    try {
+      return ctx.http.get(url)
+    } catch (e) {
+      var why = (e && e.message) ? String(e.message) : String(e)
+      return { ok: false, status: 0, body: '', elapsed: 0, error: why.replace(/^java\.(net|io|nio)\./, '') || 'no connection' }
+    }
+  }
+
+  function whyNot(res) {
+    return res.error ? res.error : 'HTTP ' + res.status
+  }
+
+  // Set when a Traefik container is there but its API is not: the check goes on with what the
+  // Docker socket tells it, and the message says what is missing.
+  var apiProblem = ''
+
   function worse(current, candidate) {
     var rank = { OK: 0, WARNING: 1, ERROR: 2 }
     return (rank[candidate] || 0) > (rank[current] || 0) ? candidate : current
@@ -60,14 +80,16 @@ function check(ctx) {
   // Auto-detect Traefik API URL if not configured
   if (!traefikApi && traefikContainer) {
     // Try common internal Docker network names
-    var tryUrls = [
-      'http://' + traefikContainer._name + ':8080/api',
-      'http://traefik:8080/api',
-      'http://localhost:8080/api'
-    ]
+    var tryUrls = ['http://' + traefikContainer._name + ':8080/api']
+    if (traefikContainer._name !== 'traefik') tryUrls.push('http://traefik:8080/api')
+    tryUrls.push('http://localhost:8080/api')
     for (var u = 0; u < tryUrls.length; u++) {
-      var probe = ctx.http.get(tryUrls[u] + '/overview')
+      var probe = tryGet(tryUrls[u] + '/overview')
       if (probe.ok) { traefikApi = tryUrls[u]; break }
+    }
+    if (!traefikApi) {
+      apiProblem = 'API not reachable at ' + tryUrls.join(' or ') +
+        ', so routers and services are not checked: set the url parameter to where the API answers'
     }
   }
 
@@ -76,11 +98,20 @@ function check(ctx) {
   var rawdata = null
   var overview = null
   if (traefikApi) {
-    var rawRes = ctx.http.get(traefikApi + '/rawdata')
+    var rawRes = tryGet(traefikApi + '/rawdata')
     if (rawRes.ok) {
       try { rawdata = JSON.parse(rawRes.body) } catch (e) { /* ignore */ }
+    } else if (ctx.params.url) {
+      // An address somebody configured and that does not answer is an error of its own.
+      return {
+        state: 'ERROR',
+        message: 'Traefik API at ' + traefikApi + ' not reachable: ' + whyNot(rawRes),
+        responseMs: rawRes.elapsed || 0
+      }
+    } else {
+      apiProblem = 'API at ' + traefikApi + ' stopped answering (' + whyNot(rawRes) + '), so routers and services are not checked'
     }
-    var ovRes = ctx.http.get(traefikApi + '/overview')
+    var ovRes = tryGet(traefikApi + '/overview')
     if (ovRes.ok) {
       try { overview = JSON.parse(ovRes.body) } catch (e) { /* ignore */ }
     }
@@ -663,6 +694,10 @@ function check(ctx) {
   if (rawdata && rawdata.services) parts.push(Object.keys(rawdata.services).length + ' services')
   if (labelledContainers.length > 0) parts.push(labelledContainers.length + ' labelled containers')
   var message = parts.join(', ') || 'Traefik discovered'
+  if (apiProblem) {
+    message += ' — ' + apiProblem
+    data.apiProblem = apiProblem
+  }
 
   return {
     state: worstState,
