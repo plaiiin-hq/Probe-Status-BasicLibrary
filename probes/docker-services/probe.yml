@@ -1,5 +1,5 @@
 id: docker-services
-version: "1.1.0"
+version: "1.2.0"
 name: Docker Services
 description: Discover and monitor all Docker containers — state, CPU, memory, network, images
 updated: 2026-12-19
@@ -7,6 +7,8 @@ icon: container
 category: infrastructure
 
 changelog:
+  - date: 2026-12-19
+    note: "1.2.0: one stats reading per container per run. On an agent that has ctx.state the check asks Docker for a single reading (stats with one-shot=true, a few milliseconds per container where it waited 1 to 2 s) and works out CPU against the counters it kept from the run before, so CPU is the average between two runs. No CPU value, with memory still there: in the first run after the agent started or the check's settings changed, in a test run from the Probe IDE, and for 1 run for a container that is new or restarted. An agent without ctx.state gets what 1.1.0 did: one waiting stats call per container, the same values. A Docker daemon 20.10 knows one-shot and still takes 1 s per call: the check is as slow there as before, until Docker is upgraded. responseMs is now what the whole run took (list, inspects and stats), on every agent; until 1.1.0 it was the list call alone. A running container whose stats call fails reads WARNING and its State names the error; until 1.1.0 its CPU and memory went missing without a word. One removed between its inspect and its stats is left out of that run. If the readings cannot be kept (a ctx.state limit), the check reads WARNING and says so. Value paths and units are unchanged."
   - date: 2026-12-19
     note: "1.1.0: a container that Docker is supposed to keep up and that is not up reads ERROR, on its node, its State and the check, with no setting needed: state restarting or dead; not running with restart policy always or unless-stopped; not running with on-failure and a non-zero exit code. A running container that Docker restarted in the last 2 minutes reads WARNING. A container whose restart policy cannot be read reads WARNING. New value: down. Until 1.0.0 all of these read OK. A container removed between the list and its inspect (docker run --rm) is left out of that run."
   - date: 2026-04-06

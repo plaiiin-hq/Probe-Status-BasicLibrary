@@ -70,6 +70,79 @@ function inspectContainer(ctx, sock, id) {
   }
 }
 
+// CPU, memory and network of a running container: one stats call each.
+//
+// Docker works out no CPU percentage itself. It hands out counters (nanoseconds the container
+// used, nanoseconds the host counted), and a percentage needs two readings of them.
+//   stream=false                Docker waits for its next sample and sends the one before as
+//                               precpu_stats: 1 to 2 s per container, one after the other.
+//   stream=false&one-shot=true  Docker reads once and answers in a few milliseconds, with an
+//                               empty precpu_stats. (Docker 20.10 knows the parameter and still
+//                               takes 1 s per call; newer daemons read directly.)
+// With ctx.state (agents from ST-65 on) the check asks for one reading and keeps the counters
+// for the next run, so CPU is the average over the time between two runs. Without ctx.state
+// it does what it always did. Memory and network need one reading either way.
+//
+// A call that fails is handed back as { ok: false, error }, a 404 as { ok: false, gone: true }.
+function readStats(ctx, sock, id, oneShot) {
+  var res = ctx.socket.http(sock, '/containers/' + id + '/stats?stream=false' + (oneShot ? '&one-shot=true' : ''))
+  // 404: the container was removed after it was inspected.
+  if (!res.ok && res.status === 404) return { ok: false, gone: true }
+  if (!res.ok) return { ok: false, error: res.message || 'HTTP ' + res.status }
+  var j
+  try {
+    j = JSON.parse(res.body)
+  } catch (e) {
+    return { ok: false, error: 'unreadable answer: ' + errorText(e) }
+  }
+  if (!j || typeof j !== 'object') return { ok: false, error: 'unreadable answer: not an object' }
+  return { ok: true, stats: j }
+}
+
+// What went wrong, in words. An error thrown by the agent (ctx.state.set past a limit) is not
+// a JavaScript Error and may have no .message.
+function errorText(e) {
+  return (e && e.message) ? '' + e.message : '' + e
+}
+
+// The two CPU counters of cpu_stats or precpu_stats, or null when either is missing.
+function cpuCounters(part) {
+  if (!part || !part.cpu_usage) return null
+  if (typeof part.cpu_usage.total_usage !== 'number' || typeof part.system_cpu_usage !== 'number') return null
+  return { total: part.cpu_usage.total_usage, system: part.system_cpu_usage }
+}
+
+// Cores in use between two readings (0..cores), or undefined when that cannot be said: no
+// earlier reading, a host counter that did not move, or a counter that went back (the
+// container restarted and counts from 0 again). No CPU used at all is 0, a real value.
+function cpuRatio(now, before, cpus) {
+  if (!now || !before) return undefined
+  var used = now.total - before.total
+  var host = now.system - before.system
+  if (host <= 0 || used < 0) return undefined
+  return used / host * cpus
+}
+
+// The readings of the run before, kept as { <container id>: [total, system] } in 1 string.
+var READINGS_KEY = 'cpu'
+
+function keptCounters(readings, id) {
+  if (!Object.prototype.hasOwnProperty.call(readings, id)) return null
+  var r = readings[id]
+  if (!r || typeof r[0] !== 'number' || typeof r[1] !== 'number') return null
+  return { total: r[0], system: r[1] }
+}
+
+// A running container whose stats could not be read: WARNING at least, and its State says so.
+function withoutStats(verdict, error) {
+  var out = {}
+  for (var k in verdict) out[k] = verdict[k]
+  out.state = worseState(verdict.state, 'WARNING')
+  out.message = verdict.message + ', its CPU and memory could not be read (' + error + ')'
+  out.unmeasured = true
+  return out
+}
+
 // The state one container reads as, and the words for it.
 //   down      Docker is supposed to keep it up and it is not up: always ERROR
 //   unread    not running, and its restart policy could not be read: WARNING at least
@@ -128,6 +201,7 @@ function nameList(names, limit) {
 }
 
 function check(ctx) {
+  var startedMs = Date.now()
   var sock = ctx.params.docker_socket || '/var/run/docker.sock'
   var filter = ctx.params.filter || ''
   var includeStopped = !!ctx.params.include_stopped
@@ -186,19 +260,61 @@ function check(ctx) {
   var downNames = []
   var unreadNames = []
   var restartedNames = []
+  var unmeasuredNames = []
   var quietNames = []
   var namedStopped = 0
 
-  // Get stats for all running containers
-  var statsCache = {}
-  containers.forEach(function(c) {
-    if (c.State === 'running') {
-      var statsRes = ctx.socket.http(sock, '/containers/' + c.Id + '/stats?stream=false')
-      if (statsRes.ok) {
-        statsCache[c.Id] = JSON.parse(statsRes.body)
+  // What the check has to say about itself, next to what it says about the containers.
+  var notes = []
+
+  // The readings kept by the run before. None on a first run, after an agent restart, in a
+  // test run from the Probe IDE, and on an agent that has no ctx.state.
+  var keepsReadings = !!ctx.state
+  var before = {}
+  if (keepsReadings) {
+    var kept = ctx.state.get(READINGS_KEY)
+    if (kept !== null && kept !== undefined) {
+      try {
+        before = JSON.parse(kept)
+        if (!before || typeof before !== 'object') throw new Error('not an object')
+      } catch (e) {
+        before = {}
+        notes.push('the CPU readings kept from the run before could not be read, so this run has no CPU (' + errorText(e) + ')')
       }
     }
+  }
+
+  // Get stats for all running containers
+  var statsCache = {}
+  var cpuCache = {}
+  var readings = {}
+  containers.forEach(function(c) {
+    if (c.State !== 'running') return
+    var read = readStats(ctx, sock, c.Id, keepsReadings)
+    if (read.gone) { gone[c.Id] = true; return }
+    if (!read.ok) { verdicts[c.Id] = withoutStats(verdicts[c.Id], read.error); return }
+    var stats = read.stats
+    statsCache[c.Id] = stats
+    var now = cpuCounters(stats.cpu_stats)
+    var earlier = keepsReadings ? keptCounters(before, c.Id) : cpuCounters(stats.precpu_stats)
+    var ratio = cpuRatio(now, earlier, (stats.cpu_stats && stats.cpu_stats.online_cpus) || 1)
+    if (ratio !== undefined) cpuCache[c.Id] = ratio
+    if (keepsReadings && now) readings[c.Id] = [now.total, now.system]
   })
+  // As with the inspect: a container that no longer exists is not reported.
+  containers = containers.filter(function(c) { return !gone[c.Id] })
+
+  // Written anew each run, so a container that is gone or stopped drops out.
+  if (keepsReadings) {
+    try {
+      ctx.state.set(READINGS_KEY, JSON.stringify(readings))
+    } catch (e) {
+      // What was kept before would stay, and the next run would measure against a reading
+      // that gets older with every run. No CPU is the honest answer then.
+      ctx.state.remove(READINGS_KEY)
+      notes.push('the CPU readings could not be kept for the next run, so it will have no CPU (' + errorText(e) + ')')
+    }
+  }
 
   var sv = {
     containers: { state: 'OK', value: '' + containers.length },
@@ -223,6 +339,7 @@ function check(ctx) {
     else if (verdict.unread) unreadNames.push(rawName)
     else if (verdict.restarted) restartedNames.push(rawName)
     else if (verdict.quiet) quietNames.push(rawName)
+    if (verdict.unmeasured) unmeasuredNames.push(rawName)
     if (!running && !verdict.quiet) namedStopped++
 
     // Compose stack grouping
@@ -242,16 +359,11 @@ function check(ctx) {
 
     // Stats-based probes for running containers
     var stats = statsCache[c.Id]
+    var cpu = cpuCache[c.Id]
     if (stats) {
       // CPU
-      if (stats.cpu_stats && stats.precpu_stats) {
-        var cpuDelta = stats.cpu_stats.cpu_usage.total_usage - stats.precpu_stats.cpu_usage.total_usage
-        var systemDelta = stats.cpu_stats.system_cpu_usage - stats.precpu_stats.system_cpu_usage
-        var cpuCount = stats.cpu_stats.online_cpus || 1
-        if (systemDelta > 0) {
-          var cpuPercent = (cpuDelta / systemDelta * cpuCount * 100).toFixed(1)
-          probes.push({ name: 'CPU', status: 'OK', message: cpuPercent + '%' })
-        }
+      if (cpu !== undefined) {
+        probes.push({ name: 'CPU', status: 'OK', message: (cpu * 100).toFixed(1) + '%' })
       }
       // Memory
       if (stats.memory_stats && stats.memory_stats.limit > 0) {
@@ -291,14 +403,7 @@ function check(ctx) {
     if (c.Created) sv[prefix + '/startedAt'] = { state: 'OK', value: '' + (c.Created * 1000) }
 
     if (stats) {
-      if (stats.cpu_stats && stats.precpu_stats) {
-        var cpuD = stats.cpu_stats.cpu_usage.total_usage - stats.precpu_stats.cpu_usage.total_usage
-        var sysD = stats.cpu_stats.system_cpu_usage - stats.precpu_stats.system_cpu_usage
-        var cores = stats.cpu_stats.online_cpus || 1
-        if (sysD > 0) {
-          sv[prefix + '/cpu'] = { state: 'OK', value: '' + (cpuD / sysD * cores).toFixed(4) }
-        }
-      }
+      if (cpu !== undefined) sv[prefix + '/cpu'] = { state: 'OK', value: '' + cpu.toFixed(4) }
       if (stats.memory_stats && stats.memory_stats.limit > 0) {
         var svMemUsed = workingSetBytes(stats.memory_stats)
         sv[prefix + '/memory'] = { state: 'OK', value: '' + (svMemUsed / stats.memory_stats.limit).toFixed(4) }
@@ -336,12 +441,7 @@ function check(ctx) {
       }
       var stats = statsCache[c.Id]
       if (stats) {
-        if (stats.cpu_stats && stats.precpu_stats) {
-          var cpuDelta = stats.cpu_stats.cpu_usage.total_usage - stats.precpu_stats.cpu_usage.total_usage
-          var systemDelta = stats.cpu_stats.system_cpu_usage - stats.precpu_stats.system_cpu_usage
-          var cpuCount = stats.cpu_stats.online_cpus || 1
-          if (systemDelta > 0) entry.cpuPercent = parseFloat((cpuDelta / systemDelta * cpuCount * 100).toFixed(1))
-        }
+        if (cpuCache[c.Id] !== undefined) entry.cpuPercent = parseFloat((cpuCache[c.Id] * 100).toFixed(1))
         if (stats.memory_stats) {
           entry.memoryUsed = workingSetBytes(stats.memory_stats)
           entry.memoryLimit = stats.memory_stats.limit || 0
@@ -386,6 +486,12 @@ function check(ctx) {
   }
   if (unreadNames.length > 0) parts.push(unreadNames.length + ' could not be inspected: ' + nameList(unreadNames, 8))
   if (restartedNames.length > 0) parts.push(restartedNames.length + ' restarted by Docker: ' + nameList(restartedNames, 8))
+  if (unmeasuredNames.length > 0) parts.push(unmeasuredNames.length + ' without CPU and memory: ' + nameList(unmeasuredNames, 8))
+  // The check itself could not do part of its work: never a green that hides it.
+  notes.forEach(function(note) {
+    parts.push(note)
+    worstState = worseState(worstState, 'WARNING')
+  })
   var counts = totalRunning + ' running'
   if (totalStopped > 0) {
     counts += ', ' + totalStopped + ' stopped'
@@ -397,7 +503,8 @@ function check(ctx) {
   return {
     state: worstState,
     message: message,
-    responseMs: res.elapsed,
+    // What the whole run took: the list, the inspects and the stats.
+    responseMs: Date.now() - startedMs,
     streamValues: sv,
     data: data,
     schema: schema,
