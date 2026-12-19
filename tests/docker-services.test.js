@@ -1,6 +1,6 @@
 // Tests for probes/docker-services/check.js. Run from the repository root:
 //
-//   node --test tests/
+//   node --test tests/*.test.js
 //
 // check.js is written for the agent sandbox (GraalJS, no modules), so it is loaded with `vm`
 // and handed a fake `ctx` that answers the Docker API calls the check makes.
@@ -286,11 +286,36 @@ test('a restarting container whose inspect fails is still ERROR', function () {
 })
 
 test('a running container whose inspect fails is WARNING, not a guessed OK', function () {
-  const out = run([container('web', { inspectFails: { status: 404 } })])
+  const out = run([container('web', { inspectFails: { status: 500 } })])
   const p = stateProbe(out.result, 'web')
   assert.equal(p.status, 'WARNING')
-  assert.match(p.message, /^Up 3 hours, its restart count could not be read \(HTTP 404\)$/)
+  assert.match(p.message, /^Up 3 hours, its restart count could not be read \(HTTP 500\)$/)
   assert.equal(out.result.state, 'WARNING')
+})
+
+// ---- a container that is gone by the time it is inspected ----------------------------------
+// The list and the inspect are two calls. A short-lived container (docker run --rm, a job) can
+// be removed between them: Docker then answers the inspect with 404. That is not a container
+// whose policy could not be read, it is a container that no longer exists.
+
+test('a running container removed between the list and its inspect (404) is left out', function () {
+  const out = run([HEALTHY(), container('job', { inspectFails: { status: 404 } })])
+  assert.equal(out.result.state, 'OK')
+  assert.equal(out.result.message, '1 running')
+  assert.deepEqual(out.result.scriptResult.services.map(function (s) { return s.name }), ['web'])
+  assert.equal(out.result.streamValues['job/state'], undefined)
+  assert.equal(out.result.streamValues.containers.value, '1')
+  assert.deepEqual(out.calls.filter(function (u) { return u.indexOf('job-id') !== -1 && u.indexOf('stats') !== -1 }), [])
+})
+
+test('a stopped container removed between the list and its inspect (404) is left out', function () {
+  const out = run([HEALTHY(), container('job', {
+    state: 'exited', status: 'Exited (0) 1 second ago', inspectFails: { status: 404 }
+  })])
+  assert.equal(out.result.state, 'OK')
+  assert.equal(out.result.message, '1 running')
+  assert.equal(out.result.streamValues.stopped.value, '0')
+  assert.deepEqual(out.actions.filter(function (a) { return a.indexOf('job') === 0 }), [])
 })
 
 // ---- a running container that Docker restarted moments ago ---------------------------------

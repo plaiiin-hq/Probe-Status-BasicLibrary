@@ -8,7 +8,7 @@ category: infrastructure
 
 changelog:
   - date: 2026-12-19
-    note: "1.1.0: a container that Docker is supposed to keep up and that is not up reads ERROR, on its node, its State and the check, with no setting needed: state restarting or dead; not running with restart policy always or unless-stopped; not running with on-failure and a non-zero exit code. A running container that Docker restarted in the last 2 minutes reads WARNING. A container whose restart policy cannot be read reads WARNING. New value: down. Until 1.0.0 all of these read OK."
+    note: "1.1.0: a container that Docker is supposed to keep up and that is not up reads ERROR, on its node, its State and the check, with no setting needed: state restarting or dead; not running with restart policy always or unless-stopped; not running with on-failure and a non-zero exit code. A running container that Docker restarted in the last 2 minutes reads WARNING. A container whose restart policy cannot be read reads WARNING. New value: down. Until 1.0.0 all of these read OK. A container removed between the list and its inspect (docker run --rm) is left out of that run."
   - date: 2026-04-06
     note: Renamed from docker-container — monitors all containers as a service discovery tree
 

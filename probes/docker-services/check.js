@@ -47,6 +47,8 @@ function utcMinute(ms) {
 // A call that fails is handed back as { ok: false, error }, for the caller to report.
 function inspectContainer(ctx, sock, id) {
   var res = ctx.socket.http(sock, '/containers/' + id + '/json')
+  // 404: the container was removed after the list was read (docker run --rm, a job that ended).
+  if (!res.ok && res.status === 404) return { ok: false, gone: true }
   if (!res.ok) return { ok: false, error: res.message || 'HTTP ' + res.status }
   var j
   try {
@@ -160,11 +162,15 @@ function check(ctx) {
   // each one is inspected (a few milliseconds per container), except those no policy applies to.
   var nowMs = Date.now()
   var verdicts = {}
+  var gone = {}
   containers.forEach(function(c) {
     var needsInspect = c.State !== 'created' && c.State !== 'removing'
     var info = needsInspect ? inspectContainer(ctx, sock, c.Id) : null
+    if (info && info.gone) { gone[c.Id] = true; return }
     verdicts[c.Id] = judgeContainer(c, info, stoppedState, nowMs)
   })
+  // A container that no longer exists is not reported: it is neither running nor stopped.
+  containers = containers.filter(function(c) { return !gone[c.Id] })
 
   if (!includeStopped) {
     containers = containers.filter(function(c) {
