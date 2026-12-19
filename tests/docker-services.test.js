@@ -221,6 +221,25 @@ test('a container that was created and never started stays quiet, whatever its r
   assert.equal(out.result.state, 'OK')
 })
 
+test('a container that is being removed stays quiet', function () {
+  const out = run([HEALTHY(), container('old', { state: 'removing', status: 'Removal In Progress', policy: 'always' })])
+  assert.equal(stateProbe(out.result, 'old').status, 'OK')
+  assert.equal(out.result.state, 'OK')
+})
+
+test('an empty restart policy name, as older Docker writes it, reads as no', function () {
+  const out = run([HEALTHY(), container('once', { state: 'exited', status: 'Exited (1) 2 days ago', policy: '', exitCode: 1 })])
+  assert.equal(stateProbe(out.result, 'once').status, 'OK')
+  assert.equal(stateProbe(out.result, 'once').message, 'Exited (1) 2 days ago')
+  const dead = run([container('gone', { state: 'dead', status: 'Dead', policy: '', exitCode: 1 })])
+  assert.equal(stateProbe(dead.result, 'gone').message, 'dead (restart policy no), exit code 1')
+})
+
+test('a paused container with restart policy always is ERROR, without an exit code', function () {
+  const out = run([container('api', { state: 'paused', status: 'Up 2 hours (Paused)', policy: 'always', exitCode: 0 })])
+  assertDown(out, 'api', /^paused \(restart policy always\)$/)
+})
+
 test('a container that should be up outranks a stopped_state of warning', function () {
   const out = run([STOPPED_ON_PURPOSE(), container('api', {
     state: 'exited', status: 'Exited (1) 2 minutes ago', policy: 'always', exitCode: 1
@@ -300,6 +319,13 @@ test('a running container started 5 seconds ago by hand (restart count 0) is OK'
   assert.equal(out.result.state, 'OK')
 })
 
+test('a running container with restarts whose start time cannot be read is WARNING', function () {
+  const out = run([container('worker', { status: 'Up 12 seconds', restartCount: 3, startedAt: 'not a time' })])
+  const p = stateProbe(out.result, 'worker')
+  assert.equal(p.status, 'WARNING')
+  assert.equal(p.message, 'restarted by Docker (restart 3), its start time could not be read')
+})
+
 // ---- the probe's own message and counts ----------------------------------------------------
 
 test('the top message names the containers that should be up first', function () {
@@ -311,6 +337,21 @@ test('the top message names the containers that should be up first', function ()
     container('api', { state: 'exited', status: 'Exited (143) 3 months ago', policy: 'unless-stopped', exitCode: 143 })
   ])
   assert.equal(out.result.message, '2 should be up and are not: api (exited), postgres (restarting); 2 running, 3 stopped (others: sad_shtern)')
+})
+
+test('one container down: the top message says "is not"', function () {
+  const out = run([container('api', { state: 'exited', status: 'Exited (1) 1 minute ago', policy: 'always', exitCode: 1 })])
+  assert.equal(out.result.message, '1 should be up and is not: api (exited); 0 running, 1 stopped')
+})
+
+test('more than 8 down: the top message names 8 and counts the rest', function () {
+  const down = []
+  for (let i = 0; i < 10; i++) {
+    down.push(container('c' + i, { state: 'exited', status: 'Exited (1) 1 minute ago', policy: 'always', exitCode: 1 }))
+  }
+  const out = run(down)
+  assert.equal(out.result.message,
+    '10 should be up and are not: c0 (exited), c1 (exited), c2 (exited), c3 (exited), c4 (exited), c5 (exited), c6 (exited), c7 (exited), +2 more; 0 running, 10 stopped')
 })
 
 test('the stopped count stays every container that is not running, and down counts those that should be up', function () {

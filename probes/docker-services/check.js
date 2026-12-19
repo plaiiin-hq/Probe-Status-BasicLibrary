@@ -13,6 +13,118 @@ function workingSetBytes(mem) {
   return usage > cache ? usage - cache : usage
 }
 
+// A running container that Docker itself restarted this recently reads WARNING. A crash loop
+// whose container runs for a while between two crashes is "running" on most looks; its restart
+// count and start time are what give it away. A start by hand (docker start, docker restart, a
+// deploy) sets the restart count back to 0, so it does not warn. Tried on Docker 29.7.
+var RECENT_RESTART_SECONDS = 120
+
+var STATE_RANK = { OK: 0, WARNING: 1, ERROR: 2 }
+
+function worseState(a, b) {
+  return (STATE_RANK[b] || 0) > (STATE_RANK[a] || 0) ? b : a
+}
+
+// Docker writes nanoseconds (2026-12-19T17:10:33.200219382Z) and 0001-01-01 for "never".
+// NaN when there is no time to read.
+function dockerTimeMs(text) {
+  if (!text || ('' + text).indexOf('0001-01-01') === 0) return NaN
+  return Date.parse(('' + text).replace(/\.(\d{3})\d*/, '.$1'))
+}
+
+function pad2(n) {
+  return n < 10 ? '0' + n : '' + n
+}
+
+function utcMinute(ms) {
+  var d = new Date(ms)
+  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) +
+    ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ' UTC'
+}
+
+// What /containers/<id>/json knows and the container list does not: the restart policy, the
+// exit code, how often Docker restarted the container and when it started and finished.
+// A call that fails is handed back as { ok: false, error }, for the caller to report.
+function inspectContainer(ctx, sock, id) {
+  var res = ctx.socket.http(sock, '/containers/' + id + '/json')
+  if (!res.ok) return { ok: false, error: res.message || 'HTTP ' + res.status }
+  var j
+  try {
+    j = JSON.parse(res.body)
+  } catch (e) {
+    return { ok: false, error: 'unreadable answer: ' + e.message }
+  }
+  if (!j || !j.HostConfig || !j.HostConfig.RestartPolicy) {
+    return { ok: false, error: 'the answer holds no restart policy' }
+  }
+  var st = j.State || {}
+  return {
+    ok: true,
+    policy: j.HostConfig.RestartPolicy.Name || 'no',
+    exitCode: st.ExitCode,
+    restartCount: j.RestartCount || 0,
+    startedAt: st.StartedAt,
+    finishedAt: st.FinishedAt
+  }
+}
+
+// The state one container reads as, and the words for it.
+//   down      Docker is supposed to keep it up and it is not up: always ERROR
+//   unread    not running, and its restart policy could not be read: WARNING at least
+//   restarted running, and Docker restarted it moments ago: WARNING
+//   quiet     not running and nothing says it should be: stopped_state decides, as before
+function judgeContainer(c, info, stoppedState, nowMs) {
+  var state = c.State || 'unknown'
+  var status = c.Status || ''
+
+  if (state === 'running') {
+    if (!info.ok) {
+      return { state: 'WARNING', message: status + ', its restart count could not be read (' + info.error + ')', unread: true }
+    }
+    if (info.restartCount > 0) {
+      var startedMs = dockerTimeMs(info.startedAt)
+      if (isNaN(startedMs)) {
+        return { state: 'WARNING', message: 'restarted by Docker (restart ' + info.restartCount + '), its start time could not be read', restarted: true }
+      }
+      var age = Math.max(0, Math.round((nowMs - startedMs) / 1000))
+      if (age <= RECENT_RESTART_SECONDS) {
+        return { state: 'WARNING', message: 'restarted by Docker ' + age + ' s ago (restart ' + info.restartCount + ')', restarted: true }
+      }
+    }
+    return { state: 'OK', message: status }
+  }
+
+  // Never started, or being deleted on purpose: no restart policy applies to either.
+  if (state === 'created' || state === 'removing') {
+    return { state: stoppedState, message: status, quiet: true }
+  }
+
+  // Docker only shows these two for a container it could not keep up, whatever its policy.
+  var failed = state === 'restarting' || state === 'dead'
+
+  if (!info.ok) {
+    var unreadMessage = state + ', its restart policy could not be read (' + info.error + ')'
+    if (failed) return { state: 'ERROR', message: unreadMessage, down: true }
+    return { state: worseState('WARNING', stoppedState), message: unreadMessage, unread: true }
+  }
+
+  var shouldBeUp = failed || info.policy === 'always' || info.policy === 'unless-stopped' ||
+    (info.policy === 'on-failure' && info.exitCode !== 0)
+  if (!shouldBeUp) return { state: stoppedState, message: status, quiet: true }
+
+  var why = state + ' (restart policy ' + info.policy + ')'
+  if (typeof info.exitCode === 'number' && state !== 'paused') why += ', exit code ' + info.exitCode
+  if (info.restartCount > 0) why += ', ' + info.restartCount + (info.restartCount === 1 ? ' restart' : ' restarts')
+  var finishedMs = dockerTimeMs(info.finishedAt)
+  if (!failed && !isNaN(finishedMs)) why += ', since ' + utcMinute(finishedMs)
+  return { state: 'ERROR', message: why, down: true }
+}
+
+function nameList(names, limit) {
+  if (names.length <= limit) return names.join(', ')
+  return names.slice(0, limit).join(', ') + ', +' + (names.length - limit) + ' more'
+}
+
 function check(ctx) {
   var sock = ctx.params.docker_socket || '/var/run/docker.sock'
   var filter = ctx.params.filter || ''
@@ -20,8 +132,9 @@ function check(ctx) {
   var stoppedState = (ctx.params.stopped_state || 'ignore').toUpperCase()
   if (stoppedState === 'IGNORE') stoppedState = 'OK'
 
-  // List containers (running only by default, all if include_stopped)
-  var res = ctx.socket.http(sock, '/containers/json' + (includeStopped ? '?all=true' : ''))
+  // Always list every container: one that should be up and is not must be seen even when
+  // include_stopped is off. That switch only hides the ones nothing is supposed to keep up.
+  var res = ctx.socket.http(sock, '/containers/json?all=true')
   if (!res.ok) {
     return { state: 'ERROR', message: 'Docker API error: ' + (res.message || 'HTTP ' + res.status) }
   }
@@ -43,11 +156,32 @@ function check(ctx) {
     return na.localeCompare(nb)
   })
 
+  // Judge each container. The list has no restart policy, exit code or restart count, so
+  // each one is inspected (a few milliseconds per container), except those no policy applies to.
+  var nowMs = Date.now()
+  var verdicts = {}
+  containers.forEach(function(c) {
+    var needsInspect = c.State !== 'created' && c.State !== 'removing'
+    var info = needsInspect ? inspectContainer(ctx, sock, c.Id) : null
+    verdicts[c.Id] = judgeContainer(c, info, stoppedState, nowMs)
+  })
+
+  if (!includeStopped) {
+    containers = containers.filter(function(c) {
+      return c.State === 'running' || !verdicts[c.Id].quiet
+    })
+  }
+
   var services = []
   var totalRunning = 0
   var totalStopped = 0
+  var totalDown = 0
   var worstState = 'OK'
-  var stoppedNames = []
+  var downNames = []
+  var unreadNames = []
+  var restartedNames = []
+  var quietNames = []
+  var namedStopped = 0
 
   // Get stats for all running containers
   var statsCache = {}
@@ -63,7 +197,8 @@ function check(ctx) {
   var sv = {
     containers: { state: 'OK', value: '' + containers.length },
     running: { state: 'OK', value: '' + totalRunning },
-    stopped: { state: totalStopped > 0 ? stoppedState : 'OK', value: '' + totalStopped }
+    stopped: { state: totalStopped > 0 ? stoppedState : 'OK', value: '' + totalStopped },
+    down: { state: 'OK', value: '0' }
   }
 
   containers.forEach(function(c) {
@@ -73,9 +208,16 @@ function check(ctx) {
     var image = c.Image || ''
     var running = state === 'running'
     var labels = c.Labels || {}
+    var verdict = verdicts[c.Id]
 
     if (running) totalRunning++
-    else { totalStopped++; stoppedNames.push(rawName) }
+    else totalStopped++
+
+    if (verdict.down) { totalDown++; downNames.push(rawName + ' (' + state + ')') }
+    else if (verdict.unread) unreadNames.push(rawName)
+    else if (verdict.restarted) restartedNames.push(rawName)
+    else if (verdict.quiet) quietNames.push(rawName)
+    if (!running && !verdict.quiet) namedStopped++
 
     // Compose stack grouping
     var stack = labels['com.docker.compose.project'] || ''
@@ -88,8 +230,8 @@ function check(ctx) {
     // State probe
     probes.push({
       name: 'State',
-      status: running ? 'OK' : stoppedState,
-      message: status
+      status: verdict.state,
+      message: verdict.message
     })
 
     // Stats-based probes for running containers
@@ -119,10 +261,7 @@ function check(ctx) {
     // Image info
     probes.push({ name: 'Image', status: 'OK', message: image })
 
-    if (!running) {
-      var rank = { OK: 0, WARNING: 1, ERROR: 2 }
-      if ((rank[stoppedState] || 0) > (rank[worstState] || 0)) worstState = stoppedState
-    }
+    worstState = worseState(worstState, verdict.state)
 
     // Declare available actions using prefix path
     if (running) {
@@ -139,7 +278,7 @@ function check(ctx) {
 
     // Stream values using prefix path (stack/service/metric)
     // value = the enum only ("running"/"exited"/...), not the changing "Up 3h" status string
-    sv[prefix + '/state'] = { state: running ? 'OK' : stoppedState, value: state }
+    sv[prefix + '/state'] = { state: verdict.state, value: state }
     sv[prefix + '/image'] = { state: 'OK', value: image }
     // startedAt = container creation timestamp (ms). Only changes on recreate/restart,
     // so the sparkline stays flat on healthy containers and spikes on restart.
@@ -166,10 +305,11 @@ function check(ctx) {
   // Update summary counts
   sv.running = { state: 'OK', value: '' + totalRunning }
   sv.stopped = { state: totalStopped > 0 ? stoppedState : 'OK', value: '' + totalStopped }
+  sv.down = { state: totalDown > 0 ? 'ERROR' : 'OK', value: '' + totalDown }
 
   // Structured data for detail view / JSON export
   var data = {
-    summary: { total: containers.length, running: totalRunning, stopped: totalStopped },
+    summary: { total: containers.length, running: totalRunning, stopped: totalStopped, down: totalDown },
     containers: containers.map(function(c) {
       var name = (c.Names && c.Names[0]) ? c.Names[0].replace(/^\//, '') : c.Id.substring(0, 12)
       var labels = c.Labels || {}
@@ -218,6 +358,7 @@ function check(ctx) {
       'summary.total': { type: 'int', label: 'Total Containers' },
       'summary.running': { type: 'int', label: 'Running' },
       'summary.stopped': { type: 'int', label: 'Stopped' },
+      'summary.down': { type: 'int', label: 'Down' },
       'containers': { type: 'string', label: 'Containers', item: {
         'name': { type: 'container', label: 'Name' },
         'stack': { type: 'string', label: 'Stack' },
@@ -232,8 +373,20 @@ function check(ctx) {
     }
   }
 
-  var message = totalRunning + ' running'
-  if (totalStopped > 0) message += ', ' + totalStopped + ' stopped (' + stoppedNames.slice(0, 3).join(', ') + ')'
+  // What needs a person comes first: the containers that should be up and are not.
+  var parts = []
+  if (downNames.length > 0) {
+    parts.push(downNames.length + ' should be up and ' + (downNames.length === 1 ? 'is' : 'are') + ' not: ' + nameList(downNames, 8))
+  }
+  if (unreadNames.length > 0) parts.push(unreadNames.length + ' could not be inspected: ' + nameList(unreadNames, 8))
+  if (restartedNames.length > 0) parts.push(restartedNames.length + ' restarted by Docker: ' + nameList(restartedNames, 8))
+  var counts = totalRunning + ' running'
+  if (totalStopped > 0) {
+    counts += ', ' + totalStopped + ' stopped'
+    if (quietNames.length > 0) counts += ' (' + (namedStopped > 0 ? 'others: ' : '') + quietNames.slice(0, 3).join(', ') + ')'
+  }
+  parts.push(counts)
+  var message = parts.join('; ')
 
   return {
     state: worstState,

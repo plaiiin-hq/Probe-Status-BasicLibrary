@@ -111,6 +111,23 @@ vulnerability reporting), not in a public issue.
 | `tcp-port` | web | Verify a TCP port is open and accepting connections |
 | `traefik` | web | Traefik reverse proxy — routes, services, middlewares, Docker labels, recent requests |
 
+## No CI
+
+Nothing builds or tests a push to this repository. Before every push, run the tests on your own
+machine, from the repository root (Node 22 or newer):
+
+```sh
+node --test tests/*.test.js
+```
+
+| | |
+|---|---|
+| Where tests live | `tests/<probe id>.test.js`, at the repository root. A server reads only `library.yml`, `probes/`, `commands/` and `modules/`, so nothing in `tests/` is offered or imported |
+| How a check is loaded | with `vm`, and a fake `ctx` that answers the calls the check makes: the check stays the plain script an agent runs |
+| A release | the `version:` in the entry's `probe.yml` plus a `changelog` line, merged to `main`; a server then offers the update |
+
+Tests exist for: `docker-services`.
+
 ## Licence
 
 Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
